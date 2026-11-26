@@ -9,42 +9,41 @@ import java.awt.geom.Path2D;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Ringkasan pembayaran berhasil dan tautan menuju e-ticket. */
-public class PaymentSuccessView extends JPanel {
+/**
+ * Ringkasan pembayaran berhasil dan tautan menuju e-ticket.
+ */
+public class PaymentSuccessView extends BaseView {
     // Salinan kursi mencegah perubahan dari layar lain mengubah ringkasan yang ditampilkan.
     private final String bookingCode;
     private final String customerName;
     private final Movie movie;
     private final Schedule schedule;
     private final List<Integer> seats;
-    private final ViewNavigator navigator;
 
     public PaymentSuccessView(String bookingCode, String customerName, Movie movie, Schedule schedule,
                               List<Integer> seats, ViewNavigator navigator) {
+        super(navigator);
         this.bookingCode = bookingCode;
         this.customerName = customerName;
         this.movie = movie;
         this.schedule = schedule;
         this.seats = new ArrayList<>(seats);
-        this.navigator = navigator;
-
-        setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
-        setBackground(UIComponents.COLOR_BG);
-        setAlignmentX(Component.LEFT_ALIGNMENT);
-        initUI();
+        init();
     }
 
-    private void initUI() {
-        JPanel header = UIComponents.createHeader("Pembayaran Berhasil", navigator::showDashboardView);
-        header.setAlignmentX(Component.LEFT_ALIGNMENT);
-        add(header);
+    @Override
+    protected String getTitle() {
+        return "Pembayaran Berhasil";
+    }
 
-        JPanel content = new JPanel();
-        content.setLayout(new BoxLayout(content, BoxLayout.Y_AXIS));
-        content.setBackground(UIComponents.COLOR_BG);
+    @Override
+    protected Runnable getBackAction() {
+        return navigator::showDashboardView;
+    }
+
+    @Override
+    protected void buildContent(JPanel content) {
         content.setBorder(BorderFactory.createEmptyBorder(20, 16, 24, 16));
-        content.setAlignmentX(Component.LEFT_ALIGNMENT);
-        content.setMaximumSize(new Dimension(Integer.MAX_VALUE, Integer.MAX_VALUE));
 
         JPanel successMarkContainer = new JPanel(new GridBagLayout());
         successMarkContainer.setOpaque(false);
@@ -101,8 +100,6 @@ public class PaymentSuccessView extends JPanel {
         ticketButton.addActionListener(e -> navigator.showETicketView(
                 bookingCode, customerName, movie, schedule, seats));
         content.add(ticketButton);
-
-        add(content);
     }
 
     private static class SuccessMark extends JPanel {

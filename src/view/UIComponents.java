@@ -2,6 +2,8 @@ package view;
 
 import model.Movie;
 import model.Schedule;
+import view.util.ColorUtil;
+import view.util.ScheduleFormatter;
 
 import javax.swing.*;
 import java.awt.*;
@@ -112,8 +114,8 @@ public class UIComponents {
         lblMovie.setForeground(COLOR_TEXT_MUTED);
         lblMovie.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-        String dateStr = (schedule != null) ? schedule.getFormattedDate() : "Tanggal";
-        String timeStr = (schedule != null) ? schedule.getFormattedTime() : "10:00";
+        String dateStr = (schedule != null) ? ScheduleFormatter.date(schedule) : "Tanggal";
+        String timeStr = (schedule != null) ? ScheduleFormatter.time(schedule) : "10:00";
 
         JLabel lblDate = new JLabel("Tanggal: " + dateStr);
         lblDate.setFont(FONT_SMALL); lblDate.setForeground(COLOR_TEXT_MUTED);
@@ -139,7 +141,7 @@ public class UIComponents {
      * Membuat panel poster placeholder berwarna per film (dengan border-radius besar, judul, genre).
      */
     public static JPanel createMoviePoster(Movie movie, int height) {
-        Color baseColor = (movie != null) ? movie.getPosterColorObject() : new Color(59, 74, 107);
+        Color baseColor = (movie != null) ? ColorUtil.fromHex(movie.getPosterColor()) : new Color(59, 74, 107);
         Color darkColor = baseColor.darker();
         String title   = (movie != null) ? movie.getTitle()  : "Film";
         String genre   = (movie != null) ? movie.getGenre()  : "Genre";
@@ -193,7 +195,7 @@ public class UIComponents {
 
     // ─── Poster Thumbnail kecil untuk Dashboard Card ─────────────────────────
     public static JPanel createMoviePosterThumbnail(Movie movie) {
-        Color baseColor = (movie != null) ? movie.getPosterColorObject() : new Color(59, 74, 107);
+        Color baseColor = (movie != null) ? ColorUtil.fromHex(movie.getPosterColor()) : new Color(59, 74, 107);
         Color darkColor = baseColor.darker();
 
         JPanel thumb = new JPanel() {

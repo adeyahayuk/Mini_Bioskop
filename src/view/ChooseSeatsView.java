@@ -1,6 +1,7 @@
 package view;
 
-import controller.CinemaController;
+import controller.BookingController;
+import database.DataAccessException;
 import model.Movie;
 import model.Schedule;
 
@@ -9,40 +10,36 @@ import java.awt.*;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Layar pemilihan kursi dengan status kursi yang dibaca dari database. */
-public class ChooseSeatsView extends JPanel {
+/**
+ * Layar pemilihan kursi dengan status kursi yang dibaca dari database.
+ */
+public class ChooseSeatsView extends BaseView {
     // Daftar pilihan berubah mengikuti klik kursi dan menjadi data checkout.
     private Movie movie;
     private Schedule schedule;
-    private CinemaController controller;
-    private ViewNavigator navigator;
+    private BookingController controller;
     private List<Integer> selectedSeats = new ArrayList<>();
 
-    public ChooseSeatsView(Movie movie, Schedule schedule, CinemaController controller, ViewNavigator navigator) {
+    public ChooseSeatsView(Movie movie, Schedule schedule, BookingController controller, ViewNavigator navigator) {
+        super(navigator);
         this.movie = movie;
         this.schedule = schedule;
         this.controller = controller;
-        this.navigator = navigator;
-
-        setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
-        setBackground(UIComponents.COLOR_BG);
-        setAlignmentX(Component.LEFT_ALIGNMENT);
-
-        initUI();
+        init();
     }
 
-    private void initUI() {
-        // Header dengan tombol Back ke Detail Film
-        JPanel headerPanel = UIComponents.createHeader("Pilih Kursi", () -> navigator.showMovieDetailView(movie, schedule));
-        headerPanel.setAlignmentX(Component.LEFT_ALIGNMENT);
-        add(headerPanel);
+    @Override
+    protected String getTitle() {
+        return "Pilih Kursi";
+    }
 
-        JPanel contentPanel = new JPanel();
-        contentPanel.setLayout(new BoxLayout(contentPanel, BoxLayout.Y_AXIS));
-        contentPanel.setBackground(UIComponents.COLOR_BG);
-        contentPanel.setBorder(BorderFactory.createEmptyBorder(4, 16, 20, 16));
-        contentPanel.setAlignmentX(Component.LEFT_ALIGNMENT);
-        contentPanel.setMaximumSize(new Dimension(Integer.MAX_VALUE, Integer.MAX_VALUE));
+    @Override
+    protected Runnable getBackAction() {
+        return () -> navigator.showMovieDetailView(movie, schedule);
+    }
+
+    @Override
+    protected void buildContent(JPanel contentPanel) {
 
         // 1. Schedule Card
         JPanel schedCard = UIComponents.createScheduleCard(movie, schedule);
@@ -55,7 +52,16 @@ public class ChooseSeatsView extends JPanel {
         contentPanel.add(Box.createVerticalStrut(14));
 
         // 3. Grid Kursi Bioskop (2 Blok dengan Lorong di Tengah, Total 30 Kursi)
-        List<Integer> bookedSeats = controller.getBookedSeats(schedule.getId());
+        List<Integer> bookedSeats;
+        boolean bookingAvailable = true;
+        try {
+            bookedSeats = controller.getBookedSeats(schedule.getId());
+        } catch (DataAccessException exception) {
+            JOptionPane.showMessageDialog(this, exception.getMessage(), "Status kursi tidak dapat dimuat", JOptionPane.ERROR_MESSAGE);
+            bookedSeats = new ArrayList<>();
+            for (int seat = 1; seat <= BookingController.SEAT_COUNT; seat++) bookedSeats.add(seat);
+            bookingAvailable = false;
+        }
 
         JPanel seatsMainContainer = new JPanel(new GridLayout(5, 7, 3, 6));
         seatsMainContainer.setOpaque(false);
@@ -85,7 +91,7 @@ public class ChooseSeatsView extends JPanel {
                         selectedSeats.remove(Integer.valueOf(currentSeat));
                     }
                     lblSeatCount.setText(selectedSeats.size() + " kursi");
-                    double total = selectedSeats.size() * movie.getPrice();
+                    double total = controller.calculateTotal(movie, selectedSeats);
                     lblTotalCost.setText("Rp " + String.format("%,.0f", total));
                 });
                 seatsMainContainer.add(btn);
@@ -110,7 +116,7 @@ public class ChooseSeatsView extends JPanel {
                         selectedSeats.remove(Integer.valueOf(currentSeat));
                     }
                     lblSeatCount.setText(selectedSeats.size() + " kursi");
-                    double total = selectedSeats.size() * movie.getPrice();
+                    double total = controller.calculateTotal(movie, selectedSeats);
                     lblTotalCost.setText("Rp " + String.format("%,.0f", total));
                 });
                 seatsMainContainer.add(btn);
@@ -166,6 +172,7 @@ public class ChooseSeatsView extends JPanel {
 
         JButton btnBookNow = UIComponents.createBorderButton("Book Now");
         btnBookNow.setAlignmentX(Component.LEFT_ALIGNMENT);
+        btnBookNow.setEnabled(bookingAvailable);
         btnBookNow.addActionListener(e -> {
             // Cegah checkout kosong; kursi hanya diteruskan bila minimal satu dipilih.
             if (selectedSeats.isEmpty()) {
@@ -179,7 +186,6 @@ public class ChooseSeatsView extends JPanel {
         contentPanel.add(Box.createVerticalStrut(16));
         contentPanel.add(btnBookNow);
 
-        add(contentPanel);
     }
 
     private JPanel createLegendItem(Color color, String text) {

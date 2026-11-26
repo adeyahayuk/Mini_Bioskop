@@ -1,5 +1,7 @@
 package view;
 
+import controller.BookingController;
+import model.Customer;
 import model.Movie;
 import model.Schedule;
 
@@ -7,39 +9,37 @@ import javax.swing.*;
 import java.awt.*;
 import java.util.List;
 
-/** Layar untuk mengumpulkan identitas pemesan dan meninjau total kursi. */
-public class CheckoutView extends JPanel {
+/**
+ * Layar untuk mengumpulkan identitas pemesan dan meninjau total kursi.
+ */
+public class CheckoutView extends BaseView {
     // Pilihan film, jadwal, dan kursi diteruskan ke tahap pembayaran.
     private Movie movie;
     private Schedule schedule;
     private List<Integer> selectedSeats;
-    private ViewNavigator navigator;
+    private BookingController bookingController;
 
-    public CheckoutView(Movie movie, Schedule schedule, List<Integer> selectedSeats, ViewNavigator navigator) {
+    public CheckoutView(Movie movie, Schedule schedule, List<Integer> selectedSeats, BookingController bookingController, ViewNavigator navigator) {
+        super(navigator);
         this.movie = movie;
         this.schedule = schedule;
         this.selectedSeats = selectedSeats;
-        this.navigator = navigator;
-
-        setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
-        setBackground(UIComponents.COLOR_BG);
-        setAlignmentX(Component.LEFT_ALIGNMENT);
-
-        initUI();
+        this.bookingController = bookingController;
+        init();
     }
 
-    private void initUI() {
-        // Header dengan tombol Back ke Pilih Kursi
-        JPanel headerPanel = UIComponents.createHeader("Data Pemesan", () -> navigator.showChooseSeatsView(movie, schedule));
-        headerPanel.setAlignmentX(Component.LEFT_ALIGNMENT);
-        add(headerPanel);
+    @Override
+    protected String getTitle() {
+        return "Data Pemesan";
+    }
 
-        JPanel contentPanel = new JPanel();
-        contentPanel.setLayout(new BoxLayout(contentPanel, BoxLayout.Y_AXIS));
-        contentPanel.setBackground(UIComponents.COLOR_BG);
-        contentPanel.setBorder(BorderFactory.createEmptyBorder(4, 16, 20, 16));
-        contentPanel.setAlignmentX(Component.LEFT_ALIGNMENT);
-        contentPanel.setMaximumSize(new Dimension(Integer.MAX_VALUE, Integer.MAX_VALUE));
+    @Override
+    protected Runnable getBackAction() {
+        return () -> navigator.showChooseSeatsView(movie, schedule);
+    }
+
+    @Override
+    protected void buildContent(JPanel contentPanel) {
 
         // 1. Schedule Card
         JPanel schedCard = UIComponents.createScheduleCard(movie, schedule);
@@ -110,7 +110,7 @@ public class CheckoutView extends JPanel {
         summaryBox.setMaximumSize(new Dimension(Integer.MAX_VALUE, 58));
         summaryBox.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-        double total = movie.getPrice() * selectedSeats.size();
+        double total = bookingController.calculateTotal(movie, selectedSeats);
 
         JLabel lblSumSeats = new JLabel("Kursi Dipilih:");
         lblSumSeats.setFont(UIComponents.FONT_SMALL);
@@ -144,15 +144,16 @@ public class CheckoutView extends JPanel {
             String name = txtName.getText().trim();
             String phone = txtPhone.getText().trim();
 
-            if (email.isEmpty() || name.isEmpty() || phone.isEmpty()) {
-                JOptionPane.showMessageDialog(this, "Harap lengkapi semua data identitas terlebih dahulu!", "Peringatan", JOptionPane.WARNING_MESSAGE);
+            try {
+                bookingController.validateCustomer(new Customer(name, email, phone));
+            } catch (IllegalArgumentException exception) {
+                JOptionPane.showMessageDialog(this, exception.getMessage(), "Peringatan", JOptionPane.WARNING_MESSAGE);
                 return;
             }
 
-            navigator.showQRISPaymentView(movie, schedule, selectedSeats, name, email, phone);
+            navigator.showQRISPaymentView(movie, schedule, selectedSeats, new Customer(name, email, phone));
         });
         contentPanel.add(btnLanjutQRIS);
 
-        add(contentPanel);
     }
 }

@@ -1,16 +1,16 @@
 package view.admin;
 
-import controller.AdminController;
+import controller.AuthController;
+import database.DataAccessException;
 import model.Admin;
 
 import javax.swing.*;
 import java.awt.*;
-import java.sql.SQLException;
 
 /** Form login admin; autentikasi dilakukan controller sebelum dashboard dibuka. */
 public class AdminLoginFrame extends JFrame {
     // Controller dan field dipertahankan selama jendela login masih aktif.
-    private final AdminController controller = new AdminController();
+    private final AuthController controller = new AuthController();
     private final JTextField usernameField = new JTextField(20);
     private final JPasswordField passwordField = new JPasswordField(20);
     private JButton loginButton;
@@ -107,10 +107,10 @@ public class AdminLoginFrame extends JFrame {
                 passwordField.setText("");
                 return;
             }
-            AdminDashboardFrame dashboard = new AdminDashboardFrame(admin, controller);
+            AdminDashboardFrame dashboard = new AdminDashboardFrame(admin);
             dashboard.setVisible(true);
             dispose();
-        } catch (SQLException exception) {
+        } catch (DataAccessException exception) {
             JOptionPane.showMessageDialog(this,
                     "Tidak dapat mengakses database. Pastikan MySQL aktif dan jalankan admin_setup.sql.\n\n" +
                             exception.getMessage(),

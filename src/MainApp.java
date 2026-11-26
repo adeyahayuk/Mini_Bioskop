@@ -1,6 +1,10 @@
-import controller.CinemaController;
+import controller.BookingController;
+import controller.MovieController;
+import controller.ScheduleController;
+import database.DatabaseInitializer;
 import model.Movie;
 import model.Schedule;
+import model.Customer;
 import view.*;
 
 import javax.swing.*;
@@ -13,13 +17,19 @@ import java.util.List;
  */
 public class MainApp extends JFrame implements ViewNavigator {
     // Controller digunakan bersama seluruh layar; QRIS aktif disimpan agar timer dapat dihentikan.
-    private CinemaController controller;
+    private final MovieController movieController;
+    private final ScheduleController scheduleController;
+    private final BookingController bookingController;
     private JPanel mainCardPanel;
     private CardLayout cardLayout;
     private QRISPaymentView currentQRISView;
 
     public MainApp() {
-        controller = new CinemaController();
+        new DatabaseInitializer().initialize();
+        movieController = new MovieController();
+        scheduleController = new ScheduleController();
+        bookingController = new BookingController();
+        scheduleController.cleanupExpiredSchedules();
 
         setTitle("Bioskop Mini - Pemesanan Tiket");
         setSize(480, 820);
@@ -46,40 +56,6 @@ public class MainApp extends JFrame implements ViewNavigator {
         return scrollPane;
     }
 
-    private static class ResponsiveView extends JPanel implements Scrollable {
-        ResponsiveView(JPanel content) {
-            setLayout(new BorderLayout());
-            content.setAlignmentX(Component.LEFT_ALIGNMENT);
-            content.setMaximumSize(new Dimension(Integer.MAX_VALUE, Integer.MAX_VALUE));
-            add(content, BorderLayout.NORTH);
-        }
-
-        @Override
-        public Dimension getPreferredScrollableViewportSize() {
-            return new Dimension(400, 700);
-        }
-
-        @Override
-        public int getScrollableUnitIncrement(Rectangle visibleRect, int orientation, int direction) {
-            return 16;
-        }
-
-        @Override
-        public int getScrollableBlockIncrement(Rectangle visibleRect, int orientation, int direction) {
-            return Math.max(visibleRect.height - 16, 16);
-        }
-
-        @Override
-        public boolean getScrollableTracksViewportWidth() {
-            return true;
-        }
-
-        @Override
-        public boolean getScrollableTracksViewportHeight() {
-            return false;
-        }
-    }
-
     private void cleanupActiveViews() {
         // Hentikan timer layar lama sebelum navigasi agar callback tidak berjalan setelah layar ditutup.
         if (currentQRISView != null) {
@@ -104,35 +80,35 @@ public class MainApp extends JFrame implements ViewNavigator {
     @Override
     public void showDashboardView() {
         cleanupActiveViews();
-        DashboardView view = new DashboardView(controller, this);
+        DashboardView view = new DashboardView(movieController, scheduleController, this);
         showView("DashboardView", view);
     }
 
     @Override
     public void showMovieDetailView(Movie movie, Schedule preselectedSchedule) {
         cleanupActiveViews();
-        MovieDetailView view = new MovieDetailView(movie, preselectedSchedule, controller, this);
+        MovieDetailView view = new MovieDetailView(movie, preselectedSchedule, scheduleController, this);
         showView("DetailView", view);
     }
 
     @Override
     public void showChooseSeatsView(Movie movie, Schedule schedule) {
         cleanupActiveViews();
-        ChooseSeatsView view = new ChooseSeatsView(movie, schedule, controller, this);
+        ChooseSeatsView view = new ChooseSeatsView(movie, schedule, bookingController, this);
         showView("SeatView", view);
     }
 
     @Override
     public void showCheckoutView(Movie movie, Schedule schedule, List<Integer> selectedSeats) {
         cleanupActiveViews();
-        CheckoutView view = new CheckoutView(movie, schedule, selectedSeats, this);
+        CheckoutView view = new CheckoutView(movie, schedule, selectedSeats, bookingController, this);
         showView("CheckoutView", view);
     }
 
     @Override
-    public void showQRISPaymentView(Movie movie, Schedule schedule, List<Integer> selectedSeats, String name, String email, String phone) {
+    public void showQRISPaymentView(Movie movie, Schedule schedule, List<Integer> selectedSeats, Customer customer) {
         cleanupActiveViews();
-        currentQRISView = new QRISPaymentView(movie, schedule, selectedSeats, name, email, phone, controller, this);
+        currentQRISView = new QRISPaymentView(movie, schedule, selectedSeats, customer, bookingController, this);
         showView("QRISView", currentQRISView);
     }
 
@@ -156,7 +132,11 @@ public class MainApp extends JFrame implements ViewNavigator {
         } catch (Exception ignored) {}
 
         SwingUtilities.invokeLater(() -> {
-            new MainApp().setVisible(true);
+            try {
+                new MainApp().setVisible(true);
+            } catch (RuntimeException exception) {
+                JOptionPane.showMessageDialog(null, exception.getMessage(), "Gagal memulai aplikasi", JOptionPane.ERROR_MESSAGE);
+            }
         });
     }
 }

@@ -43,19 +43,4 @@ public class Movie {
     public double getPrice() { return price; }
     public String getPosterColor() { return posterColor; }
 
-    /**
-     * Mengubah hex color string (#RRGGBB) menjadi java.awt.Color.
-     */
-    public java.awt.Color getPosterColorObject() {
-        try {
-            return java.awt.Color.decode(posterColor);
-        } catch (Exception e) {
-            return new java.awt.Color(59, 74, 107);
-        }
-    }
-
-    @Override
-    public String toString() {
-        return title + " (" + duration + ") - Rp " + String.format("%,.0f", price);
-    }
 }

@@ -1,4 +1,5 @@
 import view.admin.AdminLoginFrame;
+import database.DatabaseInitializer;
 
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
@@ -13,7 +14,12 @@ public class AdminMain {
             } catch (Exception exception) {
                 System.err.println("Tidak dapat menggunakan tampilan sistem: " + exception.getMessage());
             }
-            new AdminLoginFrame().setVisible(true);
+            try {
+                new DatabaseInitializer().initializeSchema();
+                new AdminLoginFrame().setVisible(true);
+            } catch (RuntimeException exception) {
+                javax.swing.JOptionPane.showMessageDialog(null, exception.getMessage(), "Gagal memulai aplikasi", javax.swing.JOptionPane.ERROR_MESSAGE);
+            }
         });
     }
 }

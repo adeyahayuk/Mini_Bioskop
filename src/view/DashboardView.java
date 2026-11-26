@@ -1,6 +1,8 @@
 package view;
 
-import controller.CinemaController;
+import controller.MovieController;
+import controller.ScheduleController;
+import database.DataAccessException;
 import model.Movie;
 import model.Schedule;
 
@@ -11,30 +13,32 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
-/** Halaman utama yang menampilkan film beserta jadwal pada tiga hari mendatang. */
-public class DashboardView extends JPanel {
+import view.util.ScheduleFormatter;
+
+/**
+ * Halaman utama yang menampilkan film beserta jadwal pada tiga hari mendatang.
+ */
+public class DashboardView extends BaseView {
     // Controller memasok data, sedangkan navigator membuka rincian film yang dipilih.
-    private CinemaController controller;
-    private ViewNavigator navigator;
+    private MovieController movieController;
+    private ScheduleController scheduleController;
 
-    public DashboardView(CinemaController controller, ViewNavigator navigator) {
-        this.controller = controller;
-        this.navigator = navigator;
-
-        setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
-        setBackground(UIComponents.COLOR_BG);
-        setAlignmentX(Component.LEFT_ALIGNMENT);
-
-        initUI();
+    public DashboardView(MovieController movieController, ScheduleController scheduleController, ViewNavigator navigator) {
+        super(navigator);
+        this.movieController = movieController;
+        this.scheduleController = scheduleController;
+        init();
     }
 
-    private void initUI() {
-        // 1. Header Dashboard
-        JPanel headerPanel = UIComponents.createHeader("Mini Bioskop", null);
-        headerPanel.setAlignmentX(Component.LEFT_ALIGNMENT);
-        add(headerPanel);
+    @Override
+    protected String getTitle() {
+        return "Mini Bioskop";
+    }
 
+    @Override
+    protected void buildContent(JPanel contentPanel) {
         // 2. Subtitle Banner
         JPanel subHeader = new JPanel(new BorderLayout());
         subHeader.setBackground(UIComponents.COLOR_BG);
@@ -49,7 +53,7 @@ public class DashboardView extends JPanel {
         subHeader.setAlignmentX(Component.LEFT_ALIGNMENT);
 
         subHeader.add(lblSub, BorderLayout.WEST);
-        add(subHeader);
+        contentPanel.add(subHeader);
 
         // Tanggal aktif selalu tersedia; tanggal lain mengikuti jadwal yang diatur admin.
         LocalDate today = LocalDate.now();
@@ -101,12 +105,20 @@ public class DashboardView extends JPanel {
             }
             moviesContainer.removeAll();
 
-            List<Movie> allMovies = controller.getAllMovies();
+            List<Movie> allMovies;
+            Map<Integer, List<Schedule>> schedulesByMovie;
+            try {
+                allMovies = movieController.getAllMovies();
+                schedulesByMovie = scheduleController.getSchedulesByDateGroupedByMovie(selectedDate);
+            } catch (DataAccessException exception) {
+                JOptionPane.showMessageDialog(this, exception.getMessage(), "Data tidak dapat dimuat", JOptionPane.ERROR_MESSAGE);
+                return;
+            }
             boolean hasAnyMovie = false;
 
             for (Movie movie : allMovies) {
-                List<Schedule> schedules = controller.getSchedulesByMovieAndDate(movie.getId(), selectedDate);
-                if (schedules.isEmpty()) continue;
+                List<Schedule> schedules = schedulesByMovie.get(movie.getId());
+                if (schedules == null || schedules.isEmpty()) continue;
                 hasAnyMovie = true;
 
                 JPanel movieCard = createDashboardMovieCard(movie, schedules);
@@ -159,8 +171,8 @@ public class DashboardView extends JPanel {
         dateScroll.setPreferredSize(new Dimension(400, 58));
         dateScroll.setMaximumSize(new Dimension(Integer.MAX_VALUE, 58));
         dateScroll.setAlignmentX(Component.CENTER_ALIGNMENT);
-        add(dateScroll);
-        add(moviesContainer);
+        contentPanel.add(dateScroll);
+        contentPanel.add(moviesContainer);
 
         renderMoviesForSelectedDate.run();
     }
@@ -278,7 +290,7 @@ public class DashboardView extends JPanel {
         timesRow.setAlignmentX(Component.LEFT_ALIGNMENT);
 
         for (Schedule s : schedules) {
-            JButton btnTime = UIComponents.createPillButton(s.getFormattedTime());
+            JButton btnTime = UIComponents.createPillButton(ScheduleFormatter.time(s));
             btnTime.setFont(new Font("Segoe UI", Font.BOLD, 12));
             btnTime.setForeground(UIComponents.COLOR_DARK_BTN);
             btnTime.setBackground(UIComponents.COLOR_CARD_GRAY);

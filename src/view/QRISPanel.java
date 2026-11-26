@@ -1,5 +1,6 @@
 package view;
 
+import controller.PaymentPolicy;
 import javax.imageio.ImageIO;
 import javax.swing.*;
 import javax.swing.border.LineBorder;
@@ -11,7 +12,7 @@ import java.io.IOException;
 /** Panel QRIS dengan penghitung waktu dan callback saat batas pembayaran tercapai. */
 public class QRISPanel extends JPanel {
     // Waktu dihitung dalam detik; timer Swing memperbarui label setiap satu detik.
-    private int secondsLeft = 600;
+    private int secondsLeft = PaymentPolicy.PAYMENT_TIMEOUT_SECONDS;
     private Timer countdownTimer;
     private final Runnable onTimeoutCallback;
     private JLabel lblTimer;

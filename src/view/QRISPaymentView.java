@@ -1,6 +1,9 @@
 package view;
 
-import controller.CinemaController;
+import controller.BookingController;
+import model.Booking;
+import model.Customer;
+import database.DataAccessException;
 import model.Movie;
 import model.Schedule;
 
@@ -8,40 +11,52 @@ import javax.swing.*;
 import java.awt.*;
 import java.util.List;
 
-/** Layar pembayaran demo QRIS dan pengelola pembatalan atau kedaluwarsa pesanan. */
-public class QRISPaymentView extends JPanel {
+/**
+ * Layar pembayaran demo QRIS dan pengelola pembatalan atau kedaluwarsa pesanan.
+ */
+public class QRISPaymentView extends BaseView {
     // Data pesanan diteruskan sampai transaksi disimpan setelah tombol demo bayar ditekan.
     private Movie movie;
     private Schedule schedule;
     private List<Integer> selectedSeats;
-    private String name;
-    private String email;
-    private String phone;
-    private CinemaController controller;
-    private ViewNavigator navigator;
+    private Customer customer;
+    private BookingController controller;
     private QRISPanel qrisPanel;
 
     public QRISPaymentView(Movie movie, Schedule schedule, List<Integer> selectedSeats,
-                            String name, String email, String phone,
-                            CinemaController controller, ViewNavigator navigator) {
+                           Customer customer,
+                           BookingController controller, ViewNavigator navigator) {
+        super(navigator);
         this.movie = movie;
         this.schedule = schedule;
         this.selectedSeats = selectedSeats;
-        this.name = name;
-        this.email = email;
-        this.phone = phone;
+        this.customer = customer;
         this.controller = controller;
-        this.navigator = navigator;
-
-        setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
-        setBackground(UIComponents.COLOR_BG);
-        setAlignmentX(Component.LEFT_ALIGNMENT);
-
-        initUI();
+        init();
     }
 
-    private void initUI() {
-        double total = movie.getPrice() * selectedSeats.size();
+    @Override
+    protected String getTitle() {
+        return "Pembayaran QRIS";
+    }
+
+    @Override
+    protected Runnable getBackAction() {
+        return () -> {
+            int confirm = JOptionPane.showConfirmDialog(this,
+                    "Batalkan proses pembayaran ini?\nKursi yang dipilih akan dibatalkan.",
+                    "Konfirmasi Pembatalan", JOptionPane.YES_NO_OPTION);
+            if (confirm == JOptionPane.YES_OPTION) {
+                cleanup();
+                selectedSeats.clear();
+                navigator.showDashboardView();
+            }
+        };
+    }
+
+    @Override
+    protected void buildContent(JPanel contentPanel) {
+        double total = controller.calculateTotal(movie, selectedSeats);
 
         // Callback ketika waktu 10 menit habis
         Runnable timeoutAction = () -> {
@@ -56,37 +71,13 @@ public class QRISPaymentView extends JPanel {
             });
         };
 
-        // Header dengan tombol Back (Konfirmasi pembatalan)
-        JPanel headerPanel = UIComponents.createHeader("Pembayaran QRIS", () -> {
-            int confirm = JOptionPane.showConfirmDialog(this,
-                    "Batalkan proses pembayaran ini?\nKursi yang dipilih akan dibatalkan.",
-                    "Konfirmasi Pembatalan",
-                    JOptionPane.YES_NO_OPTION);
-            if (confirm == JOptionPane.YES_OPTION) {
-                if (qrisPanel != null) {
-                    qrisPanel.stopTimer();
-                }
-                selectedSeats.clear();
-                navigator.showDashboardView();
-            }
-        });
-        headerPanel.setAlignmentX(Component.LEFT_ALIGNMENT);
-        add(headerPanel);
-
-        JPanel contentPanel = new JPanel();
-        contentPanel.setLayout(new BoxLayout(contentPanel, BoxLayout.Y_AXIS));
-        contentPanel.setBackground(UIComponents.COLOR_BG);
-        contentPanel.setBorder(BorderFactory.createEmptyBorder(4, 16, 20, 16));
-        contentPanel.setAlignmentX(Component.LEFT_ALIGNMENT);
-        contentPanel.setMaximumSize(new Dimension(Integer.MAX_VALUE, Integer.MAX_VALUE));
-
         // 1. Schedule Card
         JPanel schedCard = UIComponents.createScheduleCard(movie, schedule);
         contentPanel.add(schedCard);
         contentPanel.add(Box.createVerticalStrut(8));
 
         // 2. Info Pemesan
-        JTextArea lblOrderFor = new JTextArea("Pemesanan atas nama " + name + " • " + phone);
+        JTextArea lblOrderFor = new JTextArea("Pemesanan atas nama " + customer.getName() + " • " + customer.getPhone());
         lblOrderFor.setFont(UIComponents.FONT_SMALL);
         lblOrderFor.setForeground(UIComponents.COLOR_TEXT_MUTED);
         lblOrderFor.setLineWrap(true);
@@ -115,17 +106,19 @@ public class QRISPaymentView extends JPanel {
         JButton btnBayarSukses = UIComponents.createBorderButton("Demo Bayar");
         btnBayarSukses.setAlignmentX(Component.LEFT_ALIGNMENT);
         btnBayarSukses.addActionListener(e -> {
-            if (qrisPanel != null) {
-                qrisPanel.stopTimer();
-            }
-
             // Data baru dipersistenkan pada langkah ini, setelah pengguna menyelesaikan demo bayar.
-            String bookingCode = controller.processBooking(schedule.getId(), name, email, phone, selectedSeats, total);
-            navigator.showPaymentSuccessView(bookingCode, name, movie, schedule, selectedSeats);
+            try {
+                Booking booking = controller.processBooking(schedule.getId(), customer, selectedSeats, total);
+                if (qrisPanel != null) qrisPanel.stopTimer();
+                navigator.showPaymentSuccessView(booking.getCode(), customer.getName(), movie, schedule, selectedSeats);
+            } catch (DataAccessException exception) {
+                JOptionPane.showMessageDialog(this, exception.getMessage(), "Pemesanan gagal", JOptionPane.ERROR_MESSAGE);
+            } catch (IllegalArgumentException exception) {
+                JOptionPane.showMessageDialog(this, exception.getMessage(), "Kursi tidak tersedia", JOptionPane.WARNING_MESSAGE);
+            }
         });
         contentPanel.add(btnBayarSukses);
 
-        add(contentPanel);
     }
 
     public void cleanup() {

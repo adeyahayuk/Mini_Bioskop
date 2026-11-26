@@ -1,16 +1,19 @@
 package view.admin;
 
-import controller.AdminController;
-import controller.AdminController.AdminSchedule;
-import controller.AdminController.BookingInfo;
+import controller.BookingController;
+import controller.MovieController;
+import controller.ScheduleController;
+import database.DataAccessException;
 import model.Admin;
+import model.BookingSummary;
 import model.Movie;
 import model.Schedule;
+import model.ScheduleWithMovie;
+import view.util.ScheduleFormatter;
 
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
-import java.sql.SQLException;
 import java.time.LocalDateTime;
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -27,24 +30,25 @@ public class AdminDashboardFrame extends JFrame {
     private static final Font FONT_BUTTON = new Font("Segoe UI", Font.BOLD, 14);
 
     private final Admin admin;
-    private final AdminController controller;
+    private final MovieController movieController = new MovieController();
+    private final ScheduleController scheduleController = new ScheduleController();
+    private final BookingController bookingController = new BookingController();
     private final JTable movieTable = createTable();
     private final JTable scheduleTable = createTable();
     private final JTable seatTable = createTable();
     private final JTable bookingTable = createTable();
     private final JComboBox<Movie> movieSelector = new JComboBox<>();
-    private final JComboBox<AdminSchedule> seatScheduleSelector = new JComboBox<>();
+    private final JComboBox<ScheduleWithMovie> seatScheduleSelector = new JComboBox<>();
     private final DefaultTableModel movieModel = tableModel("ID", "Judul", "Genre", "Rating", "Durasi", "Sutradara", "Harga", "Warna Poster");
     private final DefaultTableModel scheduleModel = tableModel("ID", "Film", "Tanggal", "Jam");
     private final DefaultTableModel seatModel = tableModel("Kursi", "Status");
     private final DefaultTableModel bookingModel = tableModel("ID", "Kode", "Pemesan", "Email", "Telepon", "Film", "Waktu Tayang", "Total", "Waktu Pesan");
     private List<Movie> movies = new ArrayList<>();
-    private List<AdminSchedule> schedules = new ArrayList<>();
-    private List<BookingInfo> bookings = new ArrayList<>();
+    private List<ScheduleWithMovie> schedules = new ArrayList<>();
+    private List<BookingSummary> bookings = new ArrayList<>();
 
-    public AdminDashboardFrame(Admin admin, AdminController controller) throws SQLException {
+    public AdminDashboardFrame(Admin admin) {
         this.admin = admin;
-        this.controller = controller;
         setTitle("Mini Bioskop - Admin");
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setSize(1240, 800);
@@ -134,6 +138,14 @@ public class AdminDashboardFrame extends JFrame {
         movieLabel.setFont(FONT_CONTROL);
         inputRow.add(movieLabel);
         movieSelector.setFont(FONT_CONTROL);
+        movieSelector.setRenderer(new DefaultListCellRenderer() {
+            @Override
+            public Component getListCellRendererComponent(JList<?> list, Object value, int index, boolean isSelected, boolean cellHasFocus) {
+                super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus);
+                if (value instanceof Movie) setText(((Movie) value).getTitle());
+                return this;
+            }
+        });
         movieSelector.setPreferredSize(new Dimension(250, 38));
         inputRow.add(movieSelector);
         JLabel dateLabel = new JLabel("Tanggal (yyyy-MM-dd):");
@@ -147,7 +159,7 @@ public class AdminDashboardFrame extends JFrame {
         JLabel timeLabel = new JLabel("Jam:");
         timeLabel.setFont(FONT_CONTROL);
         inputRow.add(timeLabel);
-        JComboBox<LocalTime> timeSelector = new JComboBox<>(Schedule.STUDIO_SLOTS.toArray(new LocalTime[0]));
+        JComboBox<LocalTime> timeSelector = new JComboBox<>(scheduleController.getStudioSlots().toArray(new LocalTime[0]));
         timeSelector.setFont(FONT_CONTROL);
         timeSelector.setPreferredSize(new Dimension(110, 38));
         inputRow.add(timeSelector);
@@ -179,6 +191,17 @@ public class AdminDashboardFrame extends JFrame {
         scheduleLabel.setFont(FONT_CONTROL);
         top.add(scheduleLabel);
         seatScheduleSelector.setFont(FONT_CONTROL);
+        seatScheduleSelector.setRenderer(new DefaultListCellRenderer() {
+            @Override
+            public Component getListCellRendererComponent(JList<?> list, Object value, int index, boolean isSelected, boolean cellHasFocus) {
+                super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus);
+                if (value instanceof ScheduleWithMovie) {
+                    ScheduleWithMovie item=(ScheduleWithMovie)value;
+                    setText(item.getMovieTitle()+" — "+ScheduleFormatter.display(item.getSchedule()));
+                }
+                return this;
+            }
+        });
         seatScheduleSelector.setPreferredSize(new Dimension(480, 38));
         top.add(seatScheduleSelector);
         JButton load = new JButton("Tampilkan Kursi");
@@ -222,7 +245,7 @@ public class AdminDashboardFrame extends JFrame {
 
     private void refreshMovies() {
         try {
-            movies = controller.getMovies();
+            movies = movieController.getAllMovies();
             movieModel.setRowCount(0);
             movieSelector.removeAllItems();
             for (Movie movie : movies) {
@@ -231,22 +254,22 @@ public class AdminDashboardFrame extends JFrame {
                         String.format("Rp %,.0f", movie.getPrice()), movie.getPosterColor()});
                 movieSelector.addItem(movie);
             }
-        } catch (SQLException exception) {
+        } catch (DataAccessException exception) {
             showDatabaseError(exception);
         }
     }
 
     private void refreshSchedules() {
         try {
-            schedules = controller.getSchedules();
+            schedules = scheduleController.getSchedulesWithMovie();
             scheduleModel.setRowCount(0);
-            AdminSchedule previousSelection = (AdminSchedule) seatScheduleSelector.getSelectedItem();
+            ScheduleWithMovie previousSelection = (ScheduleWithMovie) seatScheduleSelector.getSelectedItem();
             // Pertahankan pilihan jadwal jika masih ada setelah daftar disegarkan.
             seatScheduleSelector.removeAllItems();
-            for (AdminSchedule item : schedules) {
+            for (ScheduleWithMovie item : schedules) {
                 Schedule schedule = item.getSchedule();
                 scheduleModel.addRow(new Object[]{schedule.getId(), item.getMovieTitle(),
-                        schedule.getFormattedDate(), schedule.getFormattedTime()});
+                        ScheduleFormatter.date(schedule), ScheduleFormatter.time(schedule)});
                 seatScheduleSelector.addItem(item);
             }
             if (previousSelection != null) {
@@ -259,36 +282,36 @@ public class AdminDashboardFrame extends JFrame {
                 }
             }
             refreshSeats();
-        } catch (SQLException exception) {
+        } catch (DataAccessException exception) {
             showDatabaseError(exception);
         }
     }
 
     private void refreshSeats() {
         seatModel.setRowCount(0);
-        AdminSchedule selected = (AdminSchedule) seatScheduleSelector.getSelectedItem();
+        ScheduleWithMovie selected = (ScheduleWithMovie) seatScheduleSelector.getSelectedItem();
         if (selected == null) return;
         try {
-            List<Integer> booked = controller.getBookedSeats(selected.getSchedule().getId());
-            for (int seat = 1; seat <= 30; seat++) {
+            List<Integer> booked = bookingController.getBookedSeats(selected.getSchedule().getId());
+            for (int seat = 1; seat <= BookingController.SEAT_COUNT; seat++) {
                 seatModel.addRow(new Object[]{seat, booked.contains(seat) ? "Terisi" : "Tersedia"});
             }
-        } catch (SQLException exception) {
+        } catch (DataAccessException exception) {
             showDatabaseError(exception);
         }
     }
 
     private void refreshBookings() {
         try {
-            bookings = controller.getBookings();
+            bookings = bookingController.getBookings();
             bookingModel.setRowCount(0);
-            for (BookingInfo booking : bookings) {
+            for (BookingSummary booking : bookings) {
                 bookingModel.addRow(new Object[]{booking.getId(), booking.getBookingCode(),
                         booking.getCustomerName(), booking.getEmail(), booking.getPhone(),
                         booking.getMovieTitle(), booking.getShowTime(),
                         String.format("Rp %,.0f", booking.getTotalPrice()), booking.getBookingDate()});
             }
-        } catch (SQLException exception) {
+        } catch (DataAccessException exception) {
             showDatabaseError(exception);
         }
     }
@@ -343,31 +366,16 @@ public class AdminDashboardFrame extends JFrame {
                 JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
         if (answer != JOptionPane.OK_OPTION) return;
 
-        // Validasi input sebelum membuat perubahan persisten melalui controller.
-        String movieTitle = title.getText().trim();
-        String posterColor = color.getText().trim();
-        if (movieTitle.isEmpty()) {
-            showWarning("Judul film wajib diisi.");
-            return;
-        }
-        if (!posterColor.matches("#[0-9a-fA-F]{6}")) {
-            showWarning("Warna poster harus menggunakan format #RRGGBB.");
-            return;
-        }
         try {
-            double moviePrice = Double.parseDouble(price.getText().trim());
-            if (!Double.isFinite(moviePrice) || moviePrice < 0) {
-                throw new NumberFormatException("Harga harus berupa nilai terbatas dan tidak negatif.");
-            }
-            Movie movie = new Movie(initial == null ? 0 : initial.getId(), movieTitle,
+            Movie movie = movieController.createMovie(initial == null ? 0 : initial.getId(), title.getText().trim(),
                     genre.getText().trim(), rating.getText().trim(), duration.getText().trim(),
-                    director.getText().trim(), description.getText().trim(), moviePrice, posterColor);
-            if (initial == null) controller.addMovie(movie);
-            else controller.updateMovie(movie);
+                    director.getText().trim(), description.getText().trim(), price.getText().trim(), color.getText().trim());
+            if (initial == null) movieController.addMovie(movie);
+            else movieController.updateMovie(movie);
             refreshMovies();
-        } catch (NumberFormatException exception) {
-            showWarning("Harga harus berupa angka yang valid dan tidak negatif.");
-        } catch (SQLException exception) {
+        } catch (IllegalArgumentException exception) {
+            showWarning(exception.getMessage());
+        } catch (DataAccessException exception) {
             showDatabaseError(exception);
         }
     }
@@ -395,11 +403,11 @@ public class AdminDashboardFrame extends JFrame {
                 "Konfirmasi Hapus Film", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
         if (answer != JOptionPane.YES_OPTION) return;
         try {
-            controller.deleteMovie(movie.getId());
+            movieController.deleteMovie(movie.getId());
             refreshMovies();
             refreshSchedules();
             refreshBookings();
-        } catch (SQLException exception) {
+        } catch (DataAccessException exception) {
             showDatabaseError(exception);
         }
     }
@@ -418,13 +426,13 @@ public class AdminDashboardFrame extends JFrame {
                 return;
             }
             LocalDateTime showTime = LocalDateTime.of(date, time);
-            controller.addSchedule(movie.getId(), showTime);
+            scheduleController.addSchedule(movie.getId(), showTime);
             refreshSchedules();
         } catch (DateTimeParseException exception) {
             showWarning("Format tanggal harus yyyy-MM-dd, contoh: 2026-11-12.");
         } catch (IllegalArgumentException exception) {
             showWarning(exception.getMessage());
-        } catch (SQLException exception) {
+        } catch (DataAccessException exception) {
             showDatabaseError(exception);
         }
     }
@@ -442,10 +450,10 @@ public class AdminDashboardFrame extends JFrame {
                 "Konfirmasi Hapus Jadwal", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
         if (answer != JOptionPane.YES_OPTION) return;
         try {
-            controller.deleteSchedule(id);
+            scheduleController.deleteSchedule(id);
             refreshSchedules();
             refreshBookings();
-        } catch (SQLException exception) {
+        } catch (DataAccessException exception) {
             showDatabaseError(exception);
         }
     }
@@ -465,15 +473,15 @@ public class AdminDashboardFrame extends JFrame {
         if (answer != JOptionPane.YES_OPTION) return;
         try {
             // Controller menghapus pemesanan beserta kursinya; segarkan kedua tampilan terdampak.
-            controller.deleteBooking(id);
+            bookingController.deleteBooking(id);
             refreshBookings();
             refreshSeats();
-        } catch (SQLException exception) {
+        } catch (DataAccessException exception) {
             showDatabaseError(exception);
         }
     }
 
-    private void showDatabaseError(SQLException exception) {
+    private void showDatabaseError(DataAccessException exception) {
         JOptionPane.showMessageDialog(this, "Operasi database gagal:\n" + exception.getMessage(),
                 "Kesalahan database", JOptionPane.ERROR_MESSAGE);
     }

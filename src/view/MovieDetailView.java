@@ -1,6 +1,7 @@
 package view;
 
-import controller.CinemaController;
+import controller.ScheduleController;
+import database.DataAccessException;
 import model.Movie;
 import model.Schedule;
 
@@ -8,39 +9,37 @@ import javax.swing.*;
 import java.awt.*;
 import java.util.List;
 
-/** Rincian film dan pilihan jadwal sebelum pengguna memilih kursi. */
-public class MovieDetailView extends JPanel {
+import view.util.ScheduleFormatter;
+
+/**
+ * Rincian film dan pilihan jadwal sebelum pengguna memilih kursi.
+ */
+public class MovieDetailView extends BaseView {
     // Jadwal awal dipilih otomatis bila pengguna datang dari tombol waktu dashboard.
     private Movie movie;
     private Schedule selectedSchedule;
-    private CinemaController controller;
-    private ViewNavigator navigator;
+    private ScheduleController controller;
 
-    public MovieDetailView(Movie movie, Schedule preselectedSchedule, CinemaController controller, ViewNavigator navigator) {
+    public MovieDetailView(Movie movie, Schedule preselectedSchedule, ScheduleController controller, ViewNavigator navigator) {
+        super(navigator);
         this.movie = movie;
         this.selectedSchedule = preselectedSchedule;
         this.controller = controller;
-        this.navigator = navigator;
-
-        setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
-        setBackground(UIComponents.COLOR_BG);
-        setAlignmentX(Component.LEFT_ALIGNMENT);
-
-        initUI();
+        init();
     }
 
-    private void initUI() {
-        // Header dengan tombol Back ke Dashboard
-        JPanel headerPanel = UIComponents.createHeader("Rincian Film", () -> navigator.showDashboardView());
-        headerPanel.setAlignmentX(Component.LEFT_ALIGNMENT);
-        add(headerPanel);
+    @Override
+    protected String getTitle() {
+        return "Rincian Film";
+    }
 
-        JPanel contentPanel = new JPanel();
-        contentPanel.setLayout(new BoxLayout(contentPanel, BoxLayout.Y_AXIS));
-        contentPanel.setBackground(UIComponents.COLOR_BG);
-        contentPanel.setBorder(BorderFactory.createEmptyBorder(4, 16, 20, 16));
-        contentPanel.setAlignmentX(Component.LEFT_ALIGNMENT);
-        contentPanel.setMaximumSize(new Dimension(Integer.MAX_VALUE, Integer.MAX_VALUE));
+    @Override
+    protected Runnable getBackAction() {
+        return navigator::showDashboardView;
+    }
+
+    @Override
+    protected void buildContent(JPanel contentPanel) {
 
         contentPanel.add(UIComponents.createMoviePoster(movie, 180));
         contentPanel.add(Box.createVerticalStrut(12));
@@ -136,8 +135,22 @@ public class MovieDetailView extends JPanel {
         contentPanel.add(lblPilihJadwal);
         contentPanel.add(Box.createVerticalStrut(4));
 
-        List<Schedule> availableSchedules = controller.getSchedulesByMovie(movie.getId());
+        List<Schedule> availableSchedules;
+        try {
+            availableSchedules = controller.getSchedulesByMovie(movie.getId());
+        } catch (DataAccessException exception) {
+            JOptionPane.showMessageDialog(this, exception.getMessage(), "Jadwal tidak dapat dimuat", JOptionPane.ERROR_MESSAGE);
+            availableSchedules = java.util.Collections.emptyList();
+        }
         JComboBox<Schedule> scheduleComboBox = new JComboBox<>();
+        scheduleComboBox.setRenderer(new DefaultListCellRenderer() {
+            @Override
+            public Component getListCellRendererComponent(JList<?> list, Object value, int index, boolean isSelected, boolean cellHasFocus) {
+                super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus);
+                if (value instanceof Schedule) setText(ScheduleFormatter.display((Schedule) value));
+                return this;
+            }
+        });
         for (Schedule s : availableSchedules) {
             scheduleComboBox.addItem(s);
             if (selectedSchedule != null && s.getId() == selectedSchedule.getId()) {
@@ -165,7 +178,5 @@ public class MovieDetailView extends JPanel {
             navigator.showChooseSeatsView(movie, selected);
         });
         contentPanel.add(btnBookTicket);
-
-        add(contentPanel);
     }
 }

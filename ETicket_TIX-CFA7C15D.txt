@@ -1,0 +1,12 @@
+=========================================
+           E-TICKET BIOSKOP MINI         
+=========================================
+Booking Code   : TIX-CFA7C15D
+Nama Pemesan   : s
+Judul Film     : Kuntilanak Perawan
+Jadwal Tayang  : 19 November 2026 - 08:30 PM
+Jumlah Kursi   : 1
+Nomor Kursi    : 3
+Status Bayar   : BERHASIL (LUNAS via QRIS)
+=========================================
+Tunjukkan file ini saat memasuki studio.

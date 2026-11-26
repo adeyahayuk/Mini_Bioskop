@@ -2,6 +2,7 @@ package view;
 
 import model.Movie;
 import model.Schedule;
+import model.Customer;
 import java.util.List;
 
 /**
@@ -14,7 +15,7 @@ public interface ViewNavigator {
     void showMovieDetailView(Movie movie, Schedule preselectedSchedule);
     void showChooseSeatsView(Movie movie, Schedule schedule);
     void showCheckoutView(Movie movie, Schedule schedule, List<Integer> selectedSeats);
-    void showQRISPaymentView(Movie movie, Schedule schedule, List<Integer> selectedSeats, String name, String email, String phone);
+    void showQRISPaymentView(Movie movie, Schedule schedule, List<Integer> selectedSeats, Customer customer);
     void showPaymentSuccessView(String bookingCode, String customerName, Movie movie, Schedule schedule, List<Integer> seats);
     void showETicketView(String bookingCode, String customerName, Movie movie, Schedule schedule, List<Integer> seats);
 }
